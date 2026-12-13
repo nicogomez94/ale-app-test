@@ -19,7 +19,7 @@ cotizacionesRouter.post(
 
       const user = await prisma.user.findUnique({
         where: { id: userId },
-        select: { id: true, estado: true },
+        select: { id: true, estado: true, teamOwnerId: true },
       });
 
       if (!user || user.estado !== "ACTIVO") {
@@ -27,7 +27,7 @@ cotizacionesRouter.post(
         return;
       }
 
-      const cotizacion = await buildCotizacion(userId, req.body, "LINK_PUBLICO");
+      const cotizacion = await buildCotizacion(user.teamOwnerId || userId, req.body, "LINK_PUBLICO");
       res.status(201).json({ message: "Solicitud enviada correctamente", id: cotizacion.id });
     } catch (error: any) {
       console.error("Public cotizacion error:", error);
@@ -47,6 +47,28 @@ cotizacionesRouter.post(
 // ─── Protected routes ─────────────────────────────────────────────────────────
 cotizacionesRouter.use(authMiddleware);
 cotizacionesRouter.use(subscriptionGuard);
+
+// Offers entered by the producer. External insurer rates require each insurer's integration.
+cotizacionesRouter.put("/:id/offers", async (req: AuthRequest, res: Response) => {
+  try {
+    const quote = await prisma.cotizacion.findFirst({ where: { id: req.params.id, userId: req.userId! } });
+    if (!quote) { res.status(404).json({ error: "Cotización no encontrada" }); return; }
+    const offers = req.body?.offers;
+    if (!Array.isArray(offers) || offers.length > 30 || offers.some((item) =>
+      typeof item?.insurer !== "string" || item.insurer.trim().length < 2 || item.insurer.length > 120 ||
+      typeof item?.coverage !== "string" || item.coverage.trim().length < 2 || item.coverage.length > 120 ||
+      typeof item?.price !== "number" || !Number.isFinite(item.price) || item.price < 0 || item.price > 1_000_000_000
+    )) { res.status(400).json({ error: "Ofertas inválidas" }); return; }
+    const updated = await prisma.cotizacion.update({
+      where: { id: quote.id },
+      data: { multiQuoteOffers: offers.map((item) => ({ insurer: item.insurer.trim(), coverage: item.coverage.trim(), price: item.price })) },
+    });
+    res.json(updated);
+  } catch (error) {
+    console.error("Save multi quote offers error:", error);
+    res.status(500).json({ error: "No se pudieron guardar las ofertas" });
+  }
+});
 
 // List cotizaciones
 cotizacionesRouter.get("/", async (req: AuthRequest, res: Response) => {
@@ -332,10 +354,14 @@ async function buildCotizacion(
   origen: "MANUAL" | "LINK_PUBLICO"
 ) {
   const tipo = normalizeCotizacionTipo(body.tipo);
+  const clientId = origen === "MANUAL" && typeof body.clientId === "string"
+    ? (await prisma.client.findFirst({ where: { id: body.clientId, userId }, select: { id: true } }))?.id || null
+    : null;
 
   const cotizacion = await prisma.cotizacion.create({
     data: {
       userId,
+      clientId,
       origen,
       ...buildCotizacionData({ ...body, tipo }),
     },

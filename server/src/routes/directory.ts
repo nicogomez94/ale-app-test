@@ -28,6 +28,14 @@ function asRequiredText(value: unknown): string {
   return asText(value) || "";
 }
 
+function asInsurerLogo(value: unknown): string | null {
+  if (value == null || value === "") return null;
+  if (typeof value !== "string" || !/^data:image\/png;base64,[A-Za-z0-9+/]+={0,2}$/.test(value) || value.length > 350_000) {
+    throw new Error("El logo debe ser un PNG de hasta 256 KB");
+  }
+  return value;
+}
+
 function uniqueStringArray(value: unknown): string[] {
   if (!Array.isArray(value)) return [];
   return Array.from(new Set(value.filter((item): item is string => typeof item === "string" && item.trim().length > 0).map((item) => item.trim())));
@@ -61,6 +69,7 @@ function serializeInsurer(insurer: any) {
   return {
     id: insurer.id,
     razonSocial: insurer.razonSocial,
+    logoData: insurer.logoData,
     cuit: insurer.cuit,
     domicilioComercial: insurer.domicilioComercial,
     ivaCondition: insurer.ivaCondition,
@@ -227,6 +236,7 @@ directoryRouter.post("/insurers", async (req: AuthRequest, res: Response) => {
       data: {
         userId: req.userId!,
         razonSocial,
+        logoData: asInsurerLogo(req.body?.logoData),
         cuit,
         domicilioComercial: asText(req.body?.domicilioComercial),
         ivaCondition: asText(req.body?.ivaCondition),
@@ -293,6 +303,7 @@ directoryRouter.put("/insurers/:id", async (req: AuthRequest, res: Response) => 
         where: { id },
         data: {
           razonSocial,
+          logoData: req.body?.logoData === undefined ? existing.logoData : asInsurerLogo(req.body.logoData),
           cuit,
           domicilioComercial: asText(req.body?.domicilioComercial),
           ivaCondition: asText(req.body?.ivaCondition),

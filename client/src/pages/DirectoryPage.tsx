@@ -60,6 +60,7 @@ const IVA_CONDITIONS = ['Responsable Inscripto', 'Monotributo', 'Consumidor Fina
 
 const emptyInsurer = {
   razonSocial: '',
+  logoData: '',
   cuit: '',
   domicilioComercial: '',
   ivaCondition: '',
@@ -133,6 +134,7 @@ export const DirectoryPage: React.FC = () => {
     setInsurerForm(insurer
       ? {
           razonSocial: insurer.razonSocial || '',
+          logoData: insurer.logoData || '',
           cuit: insurer.cuit || '',
           domicilioComercial: insurer.domicilioComercial || '',
           ivaCondition: insurer.ivaCondition || '',
@@ -317,8 +319,8 @@ export const DirectoryPage: React.FC = () => {
                     </TableCell>
                     <TableCell>
                       <Box sx={{ display: 'flex', alignItems: 'center', gap: 1.5 }}>
-                        <Box sx={{ width: 40, height: 40, bgcolor: 'primary.main', borderRadius: 2, display: 'flex', alignItems: 'center', justifyContent: 'center', color: 'primary.contrastText' }}>
-                          <ShieldCheck size={24} />
+                        <Box sx={{ width: 44, height: 44, bgcolor: 'primary.main', borderRadius: '50%', display: 'flex', alignItems: 'center', justifyContent: 'center', color: 'primary.contrastText', overflow: 'hidden' }}>
+                          {insurer.logoData ? <Box component="img" src={insurer.logoData} alt={`Logo de ${insurer.razonSocial}`} sx={{ width: '100%', height: '100%', objectFit: 'contain', bgcolor: 'white' }} /> : <ShieldCheck size={24} />}
                         </Box>
                         <Box>
                           <Typography variant="body2" sx={{ fontWeight: 700 }}>{insurer.razonSocial}</Typography>
@@ -546,6 +548,25 @@ export const DirectoryPage: React.FC = () => {
         <DialogTitle sx={{ fontWeight: 700 }}>{editingInsurer ? 'Editar Aseguradora' : 'Nueva Aseguradora'}</DialogTitle>
         <DialogContent>
           <Grid container spacing={2} sx={{ mt: 1 }}>
+            <Grid size={{ xs: 12 }}>
+              <Box sx={{ display: 'flex', alignItems: 'center', gap: 2 }}>
+                {insurerForm.logoData && <Box component="img" src={insurerForm.logoData} alt="Vista previa del logo" sx={{ width: 56, height: 56, objectFit: 'contain' }} />}
+                <Button component="label" variant="outlined">Cargar logo PNG
+                  <input hidden type="file" accept="image/png" onChange={(event) => {
+                    const file = event.target.files?.[0];
+                    if (!file) return;
+                    if (file.type !== 'image/png' || file.size > 256 * 1024) {
+                      setSnack({ open: true, message: 'Elegí un PNG de hasta 256 KB.', severity: 'error' });
+                      return;
+                    }
+                    const reader = new FileReader();
+                    reader.onload = () => setInsurerForm((current) => ({ ...current, logoData: String(reader.result) }));
+                    reader.readAsDataURL(file);
+                  }} />
+                </Button>
+                {insurerForm.logoData && <Button color="error" onClick={() => setInsurerForm((current) => ({ ...current, logoData: '' }))}>Quitar logo</Button>}
+              </Box>
+            </Grid>
             <Grid size={{ xs: 12, md: 8 }}><TextField fullWidth label="Razon Social" value={insurerForm.razonSocial} onChange={(e) => setInsurerForm((s) => ({ ...s, razonSocial: e.target.value }))} /></Grid>
             <Grid size={{ xs: 12, md: 4 }}><TextField fullWidth label="CUIT" value={insurerForm.cuit} onChange={(e) => setInsurerForm((s) => ({ ...s, cuit: e.target.value }))} /></Grid>
             <Grid size={{ xs: 12, md: 6 }}><TextField fullWidth label="Domicilio Comercial" value={insurerForm.domicilioComercial} onChange={(e) => setInsurerForm((s) => ({ ...s, domicilioComercial: e.target.value }))} /></Grid>

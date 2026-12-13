@@ -4,6 +4,7 @@ import { authMiddleware, AuthRequest } from "../middleware/auth.js";
 import { runJobsNow } from "../lib/subscriptionReminders.js";
 import { getWeekStartForBuenosAires } from "../lib/weeklySummary.js";
 import { getPlanConfigurations, serializePlanConfiguration } from "../lib/planCatalog.js";
+import { countPolicyGroups } from "../middleware/planLimits.js";
 
 export const adminRouter = Router();
 
@@ -17,7 +18,7 @@ async function adminGuard(req: AuthRequest, res: Response, next: () => void) {
     return;
   }
   const user = await prisma.user.findUnique({
-    where: { id: req.userId },
+    where: { id: req.actorId },
     select: { isAdmin: true },
   });
   if (!user?.isAdmin) {
@@ -89,12 +90,17 @@ adminRouter.put("/plans/:plan", async (req: AuthRequest, res: Response) => {
 // GET /api/admin/stats — platform-wide stats
 adminRouter.get("/stats", async (req: AuthRequest, res: Response) => {
   try {
-    const [totalUsuarios, usuarios, totalPolizas, totalClientes, totalEmpresas] = await Promise.all([
+    const [totalUsuarios, usuarios, policyRows, totalClientes, totalEmpresas, myPolicyRows, misClientes, misEmpresas, totalLifePolicies, myLifePolicies] = await Promise.all([
       prisma.user.count(),
       prisma.user.findMany({ select: { plan: true, estado: true } }),
-      prisma.policy.count(),
+      prisma.policy.findMany({ select: { id: true, groupId: true } }),
       prisma.client.count(),
       prisma.company.count(),
+      prisma.policy.findMany({ where: { userId: req.userId! }, select: { id: true, groupId: true } }),
+      prisma.client.count({ where: { userId: req.userId! } }),
+      prisma.company.count({ where: { userId: req.userId! } }),
+      prisma.lifePolicy.count(),
+      prisma.lifePolicy.count({ where: { userId: req.userId! } }),
     ]);
 
     const activos = usuarios.filter((u) => u.estado === "ACTIVO").length;
@@ -108,9 +114,12 @@ adminRouter.get("/stats", async (req: AuthRequest, res: Response) => {
       activos,
       inactivos: totalUsuarios - activos,
       porPlan,
-      totalPolizas,
+      totalPolizas: countPolicyGroups(policyRows) + totalLifePolicies,
       totalClientes,
       totalEmpresas,
+      misPolizas: countPolicyGroups(myPolicyRows) + myLifePolicies,
+      misClientes,
+      misEmpresas,
     });
   } catch (error) {
     console.error("Admin stats error:", error);
@@ -313,7 +322,7 @@ adminRouter.delete("/users/:id", async (req: AuthRequest, res: Response) => {
     const { id } = req.params;
 
     // Prevent deleting yourself
-    if (id === req.userId) {
+    if (id === req.actorId) {
       res.status(400).json({ error: "No podés eliminar tu propia cuenta" });
       return;
     }

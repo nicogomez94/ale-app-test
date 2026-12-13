@@ -102,6 +102,7 @@ clientsRouter.get("/", async (req: AuthRequest, res: Response) => {
             pagada: true,
             fechaPago: true,
             prima: true,
+            patente: true,
             ultimaGestionTipo: true,
             ultimaGestionFecha: true,
             ultimaGestionWhatsappCount: true,
@@ -111,18 +112,9 @@ clientsRouter.get("/", async (req: AuthRequest, res: Response) => {
       },
     });
 
-    const dnis = clients.map((client) => client.dni).filter(Boolean);
-    const lifeOr: any[] = [];
-    if (dnis.length) lifeOr.push({ cuit: { in: dnis } });
-    clients.forEach((client) => {
-      if (client.nombre) {
-        lifeOr.push({ cliente: { equals: client.nombre, mode: "insensitive" } });
-      }
-    });
-
-    const lifePolicies = lifeOr.length
+    const lifePolicies = clients.length
       ? await prisma.lifePolicy.findMany({
-          where: { userId: req.userId, OR: lifeOr },
+          where: { userId: req.userId },
           orderBy: { createdAt: "desc" },
           select: {
             id: true,
@@ -130,6 +122,7 @@ clientsRouter.get("/", async (req: AuthRequest, res: Response) => {
             cuit: true,
             aseguradora: true,
             tipo: true,
+            numeroPoliza: true,
             sumaAsegurada: true,
             prima: true,
             aporteMensual: true,
@@ -138,12 +131,17 @@ clientsRouter.get("/", async (req: AuthRequest, res: Response) => {
         })
       : [];
 
+    const normalizedDni = (value: string) => value.replace(/\D/g, "");
+    const normalizedName = (value: string) => value.trim().toLocaleLowerCase("es-AR").replace(/\s+/g, " ");
     const lifeByCuit = new Map<string, typeof lifePolicies>();
     const lifeByName = new Map<string, typeof lifePolicies>();
     lifePolicies.forEach((policy) => {
-      if (policy.cuit) lifeByCuit.set(policy.cuit, [...(lifeByCuit.get(policy.cuit) || []), policy]);
+      if (policy.cuit) {
+        const key = normalizedDni(policy.cuit);
+        lifeByCuit.set(key, [...(lifeByCuit.get(key) || []), policy]);
+      }
       if (policy.cliente) {
-        const key = policy.cliente.trim().toLowerCase();
+        const key = normalizedName(policy.cliente);
         lifeByName.set(key, [...(lifeByName.get(key) || []), policy]);
       }
     });
@@ -160,8 +158,8 @@ clientsRouter.get("/", async (req: AuthRequest, res: Response) => {
         ultimaGestionFecha: policy.ultimaGestionFecha?.toISOString().split("T")[0] || null,
       })),
       vidaRetiroActivas: [
-        ...(lifeByCuit.get(client.dni) || []),
-        ...(lifeByName.get(client.nombre.trim().toLowerCase()) || []),
+        ...(lifeByCuit.get(normalizedDni(client.dni)) || []),
+        ...(lifeByName.get(normalizedName(client.nombre)) || []),
       ].filter((policy, index, all) => all.findIndex((item) => item.id === policy.id) === index),
     })));
   } catch (error) {
@@ -224,9 +222,20 @@ clientsRouter.put("/:id", async (req: AuthRequest, res: Response) => {
       return;
     }
 
-    const client = await prisma.client.update({
-      where: { id },
-      data: { nombre, dni, telefono, email, direccion, altura, cp, provincia, localidad, fechaNacimiento: parseBirthDate(fechaNacimiento) },
+    const client = await prisma.$transaction(async (tx) => {
+      const updated = await tx.client.update({
+        where: { id },
+        data: { nombre, dni, telefono, email, direccion, altura, cp, provincia, localidad, fechaNacimiento: parseBirthDate(fechaNacimiento) },
+      });
+      await tx.policy.updateMany({
+        where: { userId: req.userId!, clienteId: id },
+        data: { clienteNombre: nombre, clienteDni: dni, clienteTelefono: telefono, clienteEmail: email },
+      });
+      await tx.lifePolicy.updateMany({
+        where: { userId: req.userId!, cuit: existing.dni },
+        data: { cliente: nombre, cuit: dni, telefono, email, direccion, cp, localidad, provincia },
+      });
+      return updated;
     });
 
     res.json(client);

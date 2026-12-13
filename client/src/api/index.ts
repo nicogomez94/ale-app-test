@@ -533,6 +533,9 @@ export const api = {
   // Profile
   profile: {
     get: () => request<any>("/profile"),
+    team: () => request<any[]>("/profile/team"),
+    createTeamMember: (data: { nombre: string; email: string; password: string }) => request<any>("/profile/team", { method: "POST", body: JSON.stringify(data) }),
+    updateTeamMember: (id: string, estado: 'ACTIVO' | 'INACTIVO') => request<any>(`/profile/team/${id}`, { method: "PATCH", body: JSON.stringify({ estado }) }),
     update: (data: any) =>
       request<any>("/profile", { method: "PUT", body: JSON.stringify(data) }),
     changePassword: (currentPassword: string, newPassword: string) =>
@@ -589,6 +592,8 @@ export const api = {
       request<any>("/cotizaciones", { method: "POST", body: JSON.stringify(data) }),
     update: (id: string, data: any) =>
       request<any>(`/cotizaciones/${id}`, { method: "PUT", body: JSON.stringify(data) }),
+    saveOffers: (id: string, offers: { insurer: string; coverage: string; price: number }[]) =>
+      request<any>(`/cotizaciones/${id}/offers`, { method: "PUT", body: JSON.stringify({ offers }) }),
     markViewed: (id: string) =>
       request<any>(`/cotizaciones/${id}/viewed`, { method: "PATCH" }),
     convertToClient: (id: string) =>

@@ -4,19 +4,10 @@ import { cleanupOrphanCouponFiles, deleteCouponPdf } from "./couponStorage.js";
 import { deletePolicyDocumentPdf } from "./policyDocumentStorage.js";
 import { getExpiredPolicyGroups } from "./policyCleanup.js";
 import { runWeeklySummaryJob } from "./weeklySummaryJob.js";
+import { policyDaysRemaining } from "./policyCalendar.js";
 
 const INTERVAL_MS = 24 * 60 * 60 * 1000; // 24 hours
 const WEEKLY_CHECK_INTERVAL_MS = 60 * 1000;
-
-function startOfDay(date: Date): Date {
-  return new Date(date.getFullYear(), date.getMonth(), date.getDate());
-}
-
-function getDaysRemaining(target: Date, now: Date): number {
-  const targetDay = startOfDay(target).getTime();
-  const currentDay = startOfDay(now).getTime();
-  return Math.round((targetDay - currentDay) / (1000 * 60 * 60 * 24));
-}
 
 // ─── Policy status update ────────────────────────────────────────────────────
 
@@ -102,6 +93,7 @@ async function sendPolicyExpirationReminders(onlyTestUsers = false): Promise<voi
   const policies = await prisma.policy.findMany({
     where: {
       clienteEmail: { not: null },
+      pagada: false,
       user: {
         estado: "ACTIVO",
         ...(onlyTestUsers ? { isTestUser: true } : {}),
@@ -114,6 +106,7 @@ async function sendPolicyExpirationReminders(onlyTestUsers = false): Promise<voi
       clienteEmail: true,
       numeroPoliza: true,
       aseguradora: true,
+      medioPago: true,
       fechaVencimiento: true,
       recordatorioProximoEnviadoAt: true,
       recordatorioVencidaEnviadoAt: true,
@@ -128,24 +121,19 @@ async function sendPolicyExpirationReminders(onlyTestUsers = false): Promise<voi
   });
 
   let sentSoon = 0;
-  let sentExpired = 0;
 
   for (const policy of policies) {
+    // El aviso automático corresponde únicamente a cuotas abonadas con cupón.
+    if (!/cup[oó]n|efectivo/i.test(policy.medioPago || "")) continue;
     const recipient = (policy.clienteEmail || "").trim();
     if (!recipient) continue;
 
-    const daysRemaining = getDaysRemaining(policy.fechaVencimiento, now);
+    const daysRemaining = policyDaysRemaining(policy.fechaVencimiento, now);
     const producerName = policy.user.nombre;
     const producerEmail = policy.user.email;
 
-    if (daysRemaining >= 0 && daysRemaining <= 7 && !policy.recordatorioProximoEnviadoAt) {
-      const dueText =
-        daysRemaining === 0
-          ? "vence hoy"
-          : daysRemaining === 1
-            ? "vence mañana"
-            : `vence en ${daysRemaining} dias`;
-
+    if (daysRemaining === 3 && !policy.recordatorioProximoEnviadoAt) {
+      const dueText = "vence en 3 días";
       const message =
         `Hola ${policy.clienteNombre},\n\n` +
         `Te recordamos que tu poliza N° ${policy.numeroPoliza} con ${policy.aseguradora} ${dueText}.\n\n` +
@@ -174,35 +162,10 @@ async function sendPolicyExpirationReminders(onlyTestUsers = false): Promise<voi
       continue;
     }
 
-    if (daysRemaining < 0 && !policy.recordatorioVencidaEnviadoAt) {
-      const message =
-        `Hola ${policy.clienteNombre},\n\n` +
-        `Te informamos que tu poliza N° ${policy.numeroPoliza} con ${policy.aseguradora} ya se encuentra vencida.\n\n` +
-        `Por favor, contactate con ${producerName} para revisar la renovacion.\n\n` +
-        `Saludos,\n${producerName}\nPAS Alert`;
 
-      try {
-        await sendEmail({
-          name: producerName,
-          email: producerEmail,
-          to: recipient,
-          message,
-        });
-
-        await prisma.policy.update({
-          where: { id: policy.id },
-          data: { recordatorioVencidaEnviadoAt: new Date() },
-        });
-
-        sentExpired++;
-        console.log(`[PolicyReminders] Recordatorio de vencida enviado a ${recipient} (${policy.numeroPoliza})`);
-      } catch (err) {
-        console.error(`[PolicyReminders] Error enviando recordatorio de vencida a ${recipient}:`, err);
-      }
-    }
   }
 
-  if (sentSoon === 0 && sentExpired === 0) {
+  if (sentSoon === 0) {
     console.log("[PolicyReminders] Sin recordatorios automaticos de polizas para enviar hoy.");
   }
 }

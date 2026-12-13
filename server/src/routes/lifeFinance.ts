@@ -4,6 +4,7 @@ import { lifePolicyDetails } from '../lib/lifePolicyDetails.js';
 import { deleteCouponPdf, getCouponMaxBytes, readCouponPdf, storeCouponPdf, validatePdfUpload } from '../lib/couponStorage.js';
 import prisma from "../lib/prisma.js";
 import { authMiddleware, AuthRequest } from "../middleware/auth.js";
+import { checkPlanLimit } from "../middleware/planLimits.js";
 import * as XLSX from "xlsx";
 
 export const lifeFinanceRouter = Router();
@@ -51,6 +52,8 @@ lifeFinanceRouter.get("/", async (req: AuthRequest, res: Response) => {
 lifeFinanceRouter.post("/", uploadCoupon, async (req: AuthRequest, res: Response) => {
   let storageKey: string | null = null;
   try {
+    const limitCheck = await checkPlanLimit(req.userId!, "polizas");
+    if (!limitCheck.allowed) { res.status(403).json({ error: limitCheck.message }); return; }
     const { cliente, cuit, aseguradora, tipo, sumaAsegurada, prima, aporteMensual, fondoAcumulado, email, telefono, direccion, cp, localidad, provincia } = req.body;
 
     if (!cliente || !cuit || !aseguradora || !tipo) {

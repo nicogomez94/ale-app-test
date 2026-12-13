@@ -378,6 +378,7 @@ const PolicyTable = ({
   showAll,
   onToggleShowAll,
   onCreate,
+  insurerLogos,
 }: {
   title: string;
   policies: DashboardPolicy[];
@@ -395,6 +396,7 @@ const PolicyTable = ({
   showAll: boolean;
   onToggleShowAll: () => void;
   onCreate: () => void;
+  insurerLogos: Record<string, string>;
 }) => {
   const [expandedGroups, setExpandedGroups] = useState<Set<string>>(new Set());
   const [sectionOpen, setSectionOpen] = useState(true);
@@ -493,6 +495,7 @@ const PolicyTable = ({
                             Poliza: {policy.poliza}
                           </Typography>
                           <Chip
+                            avatar={insurerLogos[policy.aseguradora.trim().toLocaleLowerCase('es-AR')] ? <Box component="img" src={insurerLogos[policy.aseguradora.trim().toLocaleLowerCase('es-AR')]} alt="" sx={{ width: 22, height: 22, borderRadius: '50%', objectFit: 'contain', bgcolor: 'white' }} /> : undefined}
                             label={policy.aseguradora}
                             size="small"
                             sx={{ bgcolor: '#1a237e', color: 'white', fontWeight: 700, fontSize: '0.65rem', height: 20, mt: 0.5, borderRadius: 1 }}
@@ -525,10 +528,10 @@ const PolicyTable = ({
                       </Box>
                     </TableCell>
                     <TableCell sx={{ textAlign: 'center', whiteSpace: 'nowrap' }}>
-                      {policy.inicio ? format(parseISO(policy.inicio), 'dd/MM/yyyy') : '-'}
+                      <Box component="strong">{policy.inicio ? format(parseISO(policy.inicio), 'dd/MM/yyyy') : '-'}</Box>
                     </TableCell>
                     <TableCell sx={{ textAlign: 'center', whiteSpace: 'nowrap' }}>
-                      {format(parseISO(policy.vencimiento), 'dd/MM/yyyy')}
+                      <Box component="strong">{format(parseISO(policy.vencimiento), 'dd/MM/yyyy')}</Box>
                     </TableCell>
                     <TableCell sx={{ textAlign: 'center', minWidth: 120 }}>
                       <Typography
@@ -626,8 +629,8 @@ const PolicyTable = ({
                                         <Typography variant="body2" fontWeight={800}>{policy.poliza}</Typography>
                                         <Typography variant="caption" color="text.secondary">{policy.aseguradora} · {policy.rubro}</Typography>
                                       </TableCell>
-                                      <TableCell align="center">{policy.inicio ? format(parseISO(policy.inicio), 'dd/MM/yyyy') : '-'}</TableCell>
-                                      <TableCell align="center">{format(parseISO(policy.vencimiento), 'dd/MM/yyyy')}</TableCell>
+                                      <TableCell align="center" sx={{ fontWeight: 800 }}>{policy.inicio ? format(parseISO(policy.inicio), 'dd/MM/yyyy') : '-'}</TableCell>
+                                      <TableCell align="center" sx={{ fontWeight: 800 }}>{format(parseISO(policy.vencimiento), 'dd/MM/yyyy')}</TableCell>
                                       <TableCell align="center"><Chip label={status.label} size="small" sx={{ bgcolor: status.color, color: status.textColor, fontWeight: 700, ...(policy.diasRestantes === 0 ? dueTodayPulseSx : {}) }} /></TableCell>
                                       <TableCell align="center">{policy.cuota}</TableCell>
                                       <TableCell align="center" sx={{ minWidth: 150 }}>
@@ -860,6 +863,7 @@ export const Dashboard: React.FC = () => {
   const [stats, setStats] = useState({ polizasActivas: 0, vencen7Dias: 0, polizasVencidas: 0, clientesTotales: 0, cotizacionesSinVer: 0, cumpleanos7Dias: 0 });
   const [policies, setPolicies] = useState<DashboardPolicy[]>([]);
   const [lifePolicies, setLifePolicies] = useState<any[]>([]);
+  const [insurerLogos, setInsurerLogos] = useState<Record<string, string>>({});
   const [loading, setLoading] = useState(true);
   const [showAll, setShowAll] = useState({ clients: false, companies: false, lifeFinance: false });
   const [paymentFilter, setPaymentFilter] = useState<PaymentFilter>('ALL');
@@ -884,10 +888,11 @@ export const Dashboard: React.FC = () => {
 
   const loadDashboardData = useCallback(async (withLoading = true) => {
     if (withLoading) setLoading(true);
-    const [statsResult, policiesResult, lifePoliciesResult] = await Promise.allSettled([
+    const [statsResult, policiesResult, lifePoliciesResult, insurersResult] = await Promise.allSettled([
       api.dashboard.stats(),
       api.dashboard.policies(filter || undefined),
       api.lifePolicies.list(),
+      api.directory.insurers.list(),
     ]);
 
     if (statsResult.status === 'fulfilled') {
@@ -906,6 +911,9 @@ export const Dashboard: React.FC = () => {
     } else {
       console.warn('No se pudieron cargar las pólizas de Vida y Retiro:', lifePoliciesResult.reason);
       setLifePolicies([]);
+    }
+    if (insurersResult.status === 'fulfilled') {
+      setInsurerLogos(Object.fromEntries(insurersResult.value.filter((item: any) => item.logoData).map((item: any) => [item.razonSocial.trim().toLocaleLowerCase('es-AR'), item.logoData])));
     }
 
     if (statsResult.status === 'rejected' || policiesResult.status === 'rejected') {
@@ -971,15 +979,18 @@ export const Dashboard: React.FC = () => {
   }, [paymentFilter, policies, policySearch]);
   const filteredLifePolicies = useMemo(() => {
     const search = normalizeFilterText(policySearch);
-    if (!search) return lifePolicies;
-    return lifePolicies.filter((policy) => normalizeFilterText([
-      policy.cliente,
-      policy.cuit,
-      policy.aseguradora,
-      policy.tipo,
-      policy.cp,
-    ].join(' ')).includes(search));
-  }, [lifePolicies, policySearch]);
+    const today = new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Argentina/Buenos_Aires', year: 'numeric', month: '2-digit', day: '2-digit' }).format(new Date());
+    const weekEnd = new Date(`${today}T12:00:00Z`);
+    weekEnd.setUTCDate(weekEnd.getUTCDate() + 7);
+    const end = weekEnd.toISOString().slice(0, 10);
+    return lifePolicies.filter((policy) => {
+      const due = policy.fechaVencimiento?.slice(0, 10);
+      if (filter === 'expired' && (!due || due >= today)) return false;
+      if (filter === 'active' && due && due <= end) return false;
+      if (filter === 'expiring' && (!due || due < today || due > end)) return false;
+      return !search || normalizeFilterText([policy.cliente, policy.cuit, policy.aseguradora, policy.tipo, policy.cp].join(' ')).includes(search);
+    });
+  }, [lifePolicies, policySearch, filter]);
   const individualPolicies = useMemo(() => filteredPolicies.filter((policy) => policy.tipo === 'INDIVIDUAL'), [filteredPolicies]);
   const companyPolicies = useMemo(() => filteredPolicies.filter((policy) => policy.tipo === 'EMPRESA'), [filteredPolicies]);
 
@@ -1294,7 +1305,7 @@ export const Dashboard: React.FC = () => {
               size="small"
               value={policySearch}
               onChange={(event) => setPolicySearch(event.target.value)}
-              placeholder="Buscar cliente, N° póliza, C.P...."
+              placeholder="Buscar cliente, aseguradora, N° póliza, C.P...."
               inputProps={{ 'aria-label': 'Buscar pólizas en el dashboard' }}
               InputProps={{
                 startAdornment: <InputAdornment position="start"><Search size={19} /></InputAdornment>,
@@ -1313,6 +1324,7 @@ export const Dashboard: React.FC = () => {
       <Box sx={{ minWidth: 0, maxWidth: '100%' }}>
           <PolicyTable
             title="Gestión de Pólizas de Clientes"
+            insurerLogos={insurerLogos}
             policies={individualPolicies}
             onWhatsApp={handleWhatsApp}
             onCoupon={handleCoupon}
@@ -1331,6 +1343,7 @@ export const Dashboard: React.FC = () => {
           />
           <PolicyTable
             title="Gestión de Pólizas de Empresas"
+            insurerLogos={insurerLogos}
             policies={companyPolicies}
             onWhatsApp={handleWhatsApp}
             onCoupon={handleCoupon}

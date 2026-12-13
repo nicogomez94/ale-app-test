@@ -91,4 +91,4 @@ app.listen(PORT, "0.0.0.0", () => {
   console.log(`PAS Alert Server running on http://localhost:${PORT}`);
 });
 
-startSubscriptionReminders();
+if (process.env.RUN_BACKGROUND_JOBS !== "false") startSubscriptionReminders();

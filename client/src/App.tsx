@@ -22,6 +22,8 @@ import { AdminPage } from './pages/AdminPage';
 import { SiniestrosPage } from './pages/SiniestrosPage';
 import { CotizacionesPage } from './pages/CotizacionesPage';
 import { CotizacionPublicaPage } from './pages/CotizacionPublicaPage';
+import { PublicProducerPage } from './pages/PublicProducerPage';
+import { WelcomePage } from './pages/WelcomePage';
 import { DirectoryPage } from './pages/DirectoryPage';
 import { ToolsPage } from './pages/ToolsPage';
 import { SuggestionsPage } from './pages/SuggestionsPage';
@@ -111,11 +113,15 @@ function AppSystem() {
     );
   }
 
+  if (location.pathname.startsWith('/p/')) {
+    return <ThemeProvider theme={theme}><CssBaseline /><Routes><Route path="/p/:userId" element={<PublicProducerPage />} /></Routes></ThemeProvider>;
+  }
+
   if (!isAuthenticated) {
     return (
       <ThemeProvider theme={theme}>
         <CssBaseline />
-        <LoginPage />
+        {location.pathname === '/' ? <WelcomePage /> : <LoginPage />}
       </ThemeProvider>
     );
   }

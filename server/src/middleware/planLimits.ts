@@ -2,8 +2,8 @@ import prisma from "../lib/prisma.js";
 
 const PLAN_LIMITS: Record<string, { polizas: number; clientes: number; empresas: number }> = {
   TRIAL: { polizas: 999999, clientes: 999999, empresas: 999999 }, // unlimited during trial
-  EMPRENDEDOR: { polizas: 20, clientes: 20, empresas: 20 },
-  PROFESIONAL: { polizas: 100, clientes: 100, empresas: 100 },
+  EMPRENDEDOR: { polizas: 30, clientes: 30, empresas: 30 },
+  PROFESIONAL: { polizas: 150, clientes: 100, empresas: 100 },
   AGENCIA: { polizas: 500, clientes: 500, empresas: 500 },
 };
 
@@ -31,7 +31,7 @@ export async function checkPlanLimit(
       where: { userId },
       select: { id: true, groupId: true },
     });
-    count = countPolicyGroups(policies);
+    count = countPolicyGroups(policies) + await prisma.lifePolicy.count({ where: { userId } });
   } else if (resource === "clientes") {
     count = await prisma.client.count({ where: { userId } });
   } else if (resource === "empresas") {

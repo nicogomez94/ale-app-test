@@ -18,6 +18,9 @@ interface AdminStats {
   totalPolizas: number;
   totalClientes: number;
   totalEmpresas: number;
+  misPolizas: number;
+  misClientes: number;
+  misEmpresas: number;
 }
 
 interface AdminUser {
@@ -61,7 +64,7 @@ interface WeeklySummaryAudit {
 interface AdminPlan {
   key: string;
   name: string;
-  monthlyPrice: number;
+  monthlyPrice: number | string;
   annualPrice: number;
   annualEnabled: boolean;
   annualDiscountMonths: number;
@@ -143,7 +146,7 @@ export const AdminPage = () => {
     try {
       const updated = await api.admin.updatePlan(plan.key, {
         name: plan.name,
-        monthlyPrice: Number(plan.monthlyPrice),
+        monthlyPrice: Number(String(plan.monthlyPrice).replace(',', '.')),
         isVisible: plan.isVisible,
         annualEnabled: plan.annualEnabled,
         features: plan.features,
@@ -274,10 +277,12 @@ export const AdminPage = () => {
       {/* Stats Cards */}
       <Grid container spacing={3} sx={{ mb: 4 }}>
         {[
-          { label: 'Total Usuarios', value: stats?.totalUsuarios ?? 0, icon: <Users size={28} />, color: '#1a237e' },
-          { label: 'Usuarios Activos', value: stats?.activos ?? 0, icon: <Users size={28} />, color: '#2e7d32' },
-          { label: 'Total Pólizas', value: stats?.totalPolizas ?? 0, icon: <FileText size={28} />, color: '#f57c00' },
-          { label: 'Total Empresas', value: stats?.totalEmpresas ?? 0, icon: <Building2 size={28} />, color: '#7b1fa2' },
+          { label: 'Usuarios registrados · plataforma', value: stats?.totalUsuarios ?? 0, icon: <Users size={28} />, color: '#1a237e' },
+          { label: 'Usuarios activos · plataforma', value: stats?.activos ?? 0, icon: <Users size={28} />, color: '#2e7d32' },
+          { label: 'Mis pólizas', value: stats?.misPolizas ?? 0, icon: <FileText size={28} />, color: '#f57c00' },
+          { label: 'Mis clientes', value: stats?.misClientes ?? 0, icon: <Users size={28} />, color: '#2479a6' },
+          { label: 'Mis empresas', value: stats?.misEmpresas ?? 0, icon: <Building2 size={28} />, color: '#7b1fa2' },
+          { label: 'Pólizas · plataforma', value: stats?.totalPolizas ?? 0, icon: <FileText size={28} />, color: '#b96b00' },
         ].map((card) => (
           <Grid size={{ xs: 12, sm: 6, md: 3 }} key={card.label}>
             <Card sx={{ borderRadius: 3, boxShadow: '0 2px 12px rgba(0,0,0,0.08)' }}>
@@ -352,11 +357,11 @@ export const AdminPage = () => {
                   <TextField
                     label="Precio mensual"
                     value={plan.monthlyPrice}
-                    onChange={(event) => updatePlanDraft(plan.key, { monthlyPrice: Number(event.target.value) })}
-                    type="number"
+                    onChange={(event) => updatePlanDraft(plan.key, { monthlyPrice: event.target.value.replace(/[^\d.,]/g, '') })}
+                    type="text"
                     fullWidth
                     size="small"
-                    inputProps={{ min: 1, step: 100 }}
+                    inputProps={{ inputMode: 'decimal' }}
                     InputProps={{ startAdornment: <InputAdornment position="start">$</InputAdornment> }}
                     sx={{ mb: 1 }}
                   />
@@ -367,7 +372,7 @@ export const AdminPage = () => {
                   />
                   {plan.annualEnabled && (
                     <Typography variant="caption" color="success.main" fontWeight={800} sx={{ mb: 2 }}>
-                      Total anual: ${new Intl.NumberFormat('es-AR').format(Number(plan.monthlyPrice || 0) * 10)} · ahorro de 2 meses
+                      Total anual: ${new Intl.NumberFormat('es-AR').format(Number(String(plan.monthlyPrice || 0).replace(',', '.')) * 10)} · ahorro de 2 meses
                     </Typography>
                   )}
                   <TextField

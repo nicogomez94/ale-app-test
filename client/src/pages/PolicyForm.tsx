@@ -155,7 +155,7 @@ export const PolicyForm: React.FC<PolicyFormProps> = ({ embedded = false, initia
       fechaVencimiento: calculateVencimiento(defaultFechaInicio, 'ANUAL'),
       medioPago: 'Cupon',
       vigencia: 'ANUAL',
-      prima: 0 as unknown as number,
+      prima: undefined,
       porcentajeComision: 15,
       moneda: 'ARS' as const,
       sumaAsegurada: undefined,

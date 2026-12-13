@@ -2,7 +2,7 @@ import React, { useEffect, useState } from 'react';
 import {
   Box, Typography, Card, CardContent, Grid, TextField, Button,
   Avatar, IconButton, Divider, Alert, Dialog, DialogTitle,
-  DialogContent, DialogActions, CircularProgress
+  DialogContent, DialogActions, CircularProgress, FormControlLabel, Switch
 } from '@mui/material';
 import { Camera, Save, User, Mail, Phone, MapPin, ShieldCheck } from 'lucide-react';
 import { api } from '../api';
@@ -12,12 +12,15 @@ import { DEBUG, debugData } from '../data/debugData';
 export const ProfilePage: React.FC = () => {
   const { user, updateUser } = useAuth();
   const [formData, setFormData] = useState({
-    nombre: '', email: '', telefono: '', direccion: '', avatar: ''
+    nombre: '', email: '', telefono: '', direccion: '', avatar: '', publicProfileEnabled: false
   });
   const [loading, setLoading] = useState(true);
   const [success, setSuccess] = useState(false);
   const [error, setError] = useState('');
   const [saving, setSaving] = useState(false);
+  const [team, setTeam] = useState<{ id: string; nombre: string; email: string; estado: 'ACTIVO' | 'INACTIVO' }[]>([]);
+  const [newMember, setNewMember] = useState({ nombre: '', email: '', password: '' });
+  const [teamError, setTeamError] = useState('');
 
   // Password dialog
   const [pwOpen, setPwOpen] = useState(false);
@@ -33,9 +36,14 @@ export const ProfilePage: React.FC = () => {
         telefono: data.telefono || (DEBUG ? debugData.profile.telefono : ''),
         direccion: data.direccion || (DEBUG ? debugData.profile.direccion : ''),
         avatar: data.avatar || '',
+        publicProfileEnabled: Boolean(data.publicProfileEnabled),
       });
     }).catch(console.error).finally(() => setLoading(false));
   }, []);
+
+  useEffect(() => {
+    if (user?.plan === 'AGENCIA' && !user.teamOwnerId) api.profile.team().then(setTeam).catch((error) => setTeamError(error.message));
+  }, [user?.plan, user?.teamOwnerId]);
 
   const handleImageUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
@@ -120,6 +128,7 @@ export const ProfilePage: React.FC = () => {
 
       {success && <Alert severity="success" sx={{ mb: 3 }}>Perfil actualizado correctamente.</Alert>}
       {error && <Alert severity="error" sx={{ mb: 3 }}>{error}</Alert>}
+      {user?.id && <Card sx={{ mb: 3, p: 2 }}><Typography fontWeight={800}>Tu página para compartir</Typography><Typography variant="body2" sx={{ my: 1 }}>Activala para publicar tu nombre y datos de contacto. Guardá los cambios para aplicar la opción.</Typography><FormControlLabel control={<Switch checked={formData.publicProfileEnabled} onChange={(event) => setFormData((current) => ({ ...current, publicProfileEnabled: event.target.checked }))} />} label="Publicar mi página" />{formData.publicProfileEnabled && <><Typography variant="body2" sx={{ overflowWrap: 'anywhere', my: 1 }}>{`${window.location.origin}/p/${user.id}`}</Typography><Button variant="outlined" onClick={() => navigator.clipboard.writeText(`${window.location.origin}/p/${user.id}`)}>Copiar enlace</Button></>}</Card>}
 
       <Grid container spacing={4}>
         <Grid size={{ xs: 12, md: 4 }}>
@@ -210,6 +219,19 @@ export const ProfilePage: React.FC = () => {
           </Card>
         </Grid>
       </Grid>
+
+      {user?.plan === 'AGENCIA' && !user.teamOwnerId && <Card sx={{ mt: 3, p: 3 }}>
+        <Typography variant="h6" fontWeight={850}>Equipo de la agencia</Typography>
+        <Typography color="text.secondary" sx={{ mb: 2 }}>Los productores comparten la cartera y pueden cargar y editar clientes, pólizas y cotizaciones.</Typography>
+        {teamError && <Alert severity="error" sx={{ mb: 2 }}>{teamError}</Alert>}
+        {team.map((member) => <Box key={member.id} sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 2, py: 1, borderBottom: '1px solid', borderColor: 'divider' }}><Box><Typography fontWeight={700}>{member.nombre}</Typography><Typography variant="body2" color="text.secondary">{member.email}</Typography></Box><Button onClick={async () => { try { await api.profile.updateTeamMember(member.id, member.estado === 'ACTIVO' ? 'INACTIVO' : 'ACTIVO'); setTeam(await api.profile.team()); } catch (error: any) { setTeamError(error.message); } }}>{member.estado === 'ACTIVO' ? 'Desactivar' : 'Activar'}</Button></Box>)}
+        <Box sx={{ display: 'grid', gridTemplateColumns: { xs: '1fr', md: '1fr 1fr 1fr auto' }, gap: 1, mt: 3 }}>
+          <TextField label="Nombre" size="small" value={newMember.nombre} onChange={(event) => setNewMember((current) => ({ ...current, nombre: event.target.value }))} />
+          <TextField label="Correo" size="small" value={newMember.email} onChange={(event) => setNewMember((current) => ({ ...current, email: event.target.value }))} />
+          <TextField label="Contraseña inicial" type="password" size="small" value={newMember.password} onChange={(event) => setNewMember((current) => ({ ...current, password: event.target.value }))} />
+          <Button variant="contained" onClick={async () => { setTeamError(''); try { await api.profile.createTeamMember(newMember); setTeam(await api.profile.team()); setNewMember({ nombre: '', email: '', password: '' }); } catch (error: any) { setTeamError(error.message); } }}>Agregar productor</Button>
+        </Box>
+      </Card>}
 
       <Dialog open={pwOpen} onClose={() => setPwOpen(false)} maxWidth="sm" fullWidth>
         <DialogTitle>Cambiar Contraseña</DialogTitle>

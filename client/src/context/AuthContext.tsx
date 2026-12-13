@@ -8,6 +8,7 @@ interface User {
   plan: string;
   estado: string;
   isAdmin?: boolean;
+  teamOwnerId?: string | null;
   avatar?: string;
   telefono?: string;
   direccion?: string;
@@ -64,21 +65,21 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
   }, [loadUser]);
 
   const login = async (email: string, password: string) => {
-    const { token, user: userData } = await api.auth.login(email, password);
+    const { token } = await api.auth.login(email, password);
     localStorage.setItem('pas_token', token);
-    setUser(userData);
+    setUser(await api.auth.me());
   };
 
   const register = async (nombre: string, email: string, password: string, referralCode?: string) => {
-    const { token, user: userData } = await api.auth.register(nombre, email, password, referralCode);
+    const { token } = await api.auth.register(nombre, email, password, referralCode);
     localStorage.setItem('pas_token', token);
-    setUser(userData);
+    setUser(await api.auth.me());
   };
 
   const loginWithGoogle = async (idToken: string, nombre: string, email: string, photoURL?: string, referralCode?: string) => {
-    const { token, user: userData } = await api.auth.googleLogin(idToken, nombre, email, photoURL, referralCode);
+    const { token } = await api.auth.googleLogin(idToken, nombre, email, photoURL, referralCode);
     localStorage.setItem('pas_token', token);
-    setUser(userData);
+    setUser(await api.auth.me());
   };
 
   const logout = () => {

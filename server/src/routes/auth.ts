@@ -229,7 +229,7 @@ authRouter.post("/login", async (req: Request, res: Response) => {
 authRouter.get("/me", authMiddleware, async (req: AuthRequest, res: Response) => {
   try {
     const user = await prisma.user.findUnique({
-      where: { id: req.userId },
+      where: { id: req.actorId },
       select: {
         id: true,
         email: true,
@@ -239,6 +239,7 @@ authRouter.get("/me", authMiddleware, async (req: AuthRequest, res: Response) =>
         avatar: true,
         matriculaPas: true,
         isAdmin: true,
+        teamOwnerId: true,
         plan: true,
         planVencimiento: true,
         trialFin: true,

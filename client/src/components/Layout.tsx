@@ -82,7 +82,7 @@ export const Layout: React.FC<LayoutProps> = ({ children, user, onLogout, isDark
     api.dashboard.stats().then((s) => {
       setExpiringCount(s.vencen7Dias || 0);
       setMenuCounts({
-        clientes: s.polizasClientes || 0,
+        clientes: s.clientesTotales || 0,
         empresas: s.polizasEmpresas || 0,
         vidaRetiro: s.polizasVidaRetiro || 0,
         vida: s.polizasVida || 0,

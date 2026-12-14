@@ -29,8 +29,8 @@ export const LoginPage: React.FC = () => {
   const { login, register, loginWithGoogle } = useAuth();
   const [showPassword, setShowPassword] = useState(false);
   const [isRegister, setIsRegister] = useState(false);
-  const [email, setEmail] = useState(DEBUG ? debugData.login.email : '');
-  const [password, setPassword] = useState(DEBUG ? debugData.login.password : '');
+  const [email, setEmail] = useState(() => window.localStorage.getItem('pas_login_email') || '');
+  const [password, setPassword] = useState('');
   const [nombre, setNombre] = useState(DEBUG ? 'Usuario Debug' : '');
   const [referralCode, setReferralCode] = useState('');
   const [error, setError] = useState('');
@@ -65,6 +65,7 @@ export const LoginPage: React.FC = () => {
         await register(nombre, email, password, referralCode.trim() || undefined);
       } else {
         await login(email, password);
+        window.localStorage.setItem('pas_login_email', email.trim());
       }
     } catch (err: any) {
       setError(err.message || 'Error de autenticación');
@@ -199,11 +200,13 @@ export const LoginPage: React.FC = () => {
 
             {error && <Alert severity="error" sx={{ mb: 3 }}>{error}</Alert>}
 
-            <Box component="form" onSubmit={handleSubmit} sx={{ display: 'flex', flexDirection: 'column', gap: 2 }}>
+            <Box component="form" onSubmit={handleSubmit} autoComplete="on" sx={{ display: 'flex', flexDirection: 'column', gap: 2 }}>
               {isRegister && (
                 <TextField
                   fullWidth
                   label="Nombre Completo"
+                  name="name"
+                  autoComplete="name"
                   value={nombre}
                   onChange={(e) => setNombre(e.target.value)}
                   required
@@ -212,6 +215,8 @@ export const LoginPage: React.FC = () => {
               <TextField
                 fullWidth
                 label="Correo electrónico"
+                name="email"
+                autoComplete="username"
                 placeholder="ejemplo@correo.com"
                 value={email}
                 onChange={(e) => setEmail(e.target.value)}
@@ -224,6 +229,8 @@ export const LoginPage: React.FC = () => {
               <TextField
                 fullWidth
                 label="Contraseña"
+                name="password"
+                autoComplete={isRegister ? 'new-password' : 'current-password'}
                 value={password}
                 onChange={(e) => setPassword(e.target.value)}
                 required

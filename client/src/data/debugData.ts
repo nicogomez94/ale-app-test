@@ -1,4 +1,4 @@
-// Debug pre-fill data.
+// Sample data for optional form pre-fill. Never store login credentials here.
 // Enabled by:
 // 1) VITE_DEBUG_MODE=true at build time
 // 2) URL query param ?debug=1 | true | on
@@ -25,10 +25,6 @@ const DEBUG_FROM_RUNTIME = (() => {
 export const DEBUG = DEBUG_FROM_ENV || DEBUG_FROM_RUNTIME;
 
 export const debugData = {
-  login: {
-    email: 'alejandro.rh.diaz@gmail.com',
-    password: '123456',
-  },
   client: {
     nombre: 'Carlos Rodriguez',
     dni: '28456712',

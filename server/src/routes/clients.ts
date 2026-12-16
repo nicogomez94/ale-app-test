@@ -118,6 +118,7 @@ clientsRouter.get("/", async (req: AuthRequest, res: Response) => {
           orderBy: { createdAt: "desc" },
           select: {
             id: true,
+            clienteId: true,
             cliente: true,
             cuit: true,
             aseguradora: true,
@@ -131,21 +132,6 @@ clientsRouter.get("/", async (req: AuthRequest, res: Response) => {
         })
       : [];
 
-    const normalizedDni = (value: string) => value.replace(/\D/g, "");
-    const normalizedName = (value: string) => value.trim().toLocaleLowerCase("es-AR").replace(/\s+/g, " ");
-    const lifeByCuit = new Map<string, typeof lifePolicies>();
-    const lifeByName = new Map<string, typeof lifePolicies>();
-    lifePolicies.forEach((policy) => {
-      if (policy.cuit) {
-        const key = normalizedDni(policy.cuit);
-        lifeByCuit.set(key, [...(lifeByCuit.get(key) || []), policy]);
-      }
-      if (policy.cliente) {
-        const key = normalizedName(policy.cliente);
-        lifeByName.set(key, [...(lifeByName.get(key) || []), policy]);
-      }
-    });
-
     res.json(clients.map((client) => ({
       ...client,
       fechaNacimiento: client.fechaNacimiento?.toISOString().split("T")[0] || null,
@@ -157,10 +143,7 @@ clientsRouter.get("/", async (req: AuthRequest, res: Response) => {
         fechaPago: policy.fechaPago?.toISOString().split("T")[0] || null,
         ultimaGestionFecha: policy.ultimaGestionFecha?.toISOString().split("T")[0] || null,
       })),
-      vidaRetiroActivas: [
-        ...(lifeByCuit.get(normalizedDni(client.dni)) || []),
-        ...(lifeByName.get(normalizedName(client.nombre)) || []),
-      ].filter((policy, index, all) => all.findIndex((item) => item.id === policy.id) === index),
+      vidaRetiroActivas: lifePolicies.filter((policy) => policy.clienteId === client.id),
     })));
   } catch (error) {
     console.error("List clients error:", error);
@@ -232,7 +215,7 @@ clientsRouter.put("/:id", async (req: AuthRequest, res: Response) => {
         data: { clienteNombre: nombre, clienteDni: dni, clienteTelefono: telefono, clienteEmail: email },
       });
       await tx.lifePolicy.updateMany({
-        where: { userId: req.userId!, cuit: existing.dni },
+        where: { userId: req.userId!, clienteId: id },
         data: { cliente: nombre, cuit: dni, telefono, email, direccion, cp, localidad, provincia },
       });
       return updated;

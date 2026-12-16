@@ -868,6 +868,8 @@ export const Dashboard: React.FC = () => {
   const [showAll, setShowAll] = useState({ clients: false, companies: false, lifeFinance: false });
   const [paymentFilter, setPaymentFilter] = useState<PaymentFilter>('ALL');
   const [policySearch, setPolicySearch] = useState('');
+  const [insurerFilter, setInsurerFilter] = useState('');
+  const insurerOptions = useMemo(() => Array.from(new Set([...policies, ...lifePolicies].map(p => p.aseguradora?.trim()).filter(Boolean))).sort((a, b) => a.localeCompare(b, 'es')), [policies, lifePolicies]);
   const [detailPolicy, setDetailPolicy] = useState<DashboardPolicy | null>(null);
   const [detailLifePolicy, setDetailLifePolicy] = useState<any | null>(null);
   const [editingPolicy, setEditingPolicy] = useState<DashboardPolicy | null>(null);
@@ -964,6 +966,7 @@ export const Dashboard: React.FC = () => {
   const filteredPolicies = useMemo(() => {
     const search = normalizeFilterText(policySearch);
     return policies.filter((policy) => {
+      if (insurerFilter && policy.aseguradora?.trim() !== insurerFilter) return false;
       if (!matchesPaymentFilter(policy, paymentFilter)) return false;
       if (!search) return true;
       const searchableText = normalizeFilterText([
@@ -976,7 +979,7 @@ export const Dashboard: React.FC = () => {
       ].join(' '));
       return searchableText.includes(search);
     });
-  }, [paymentFilter, policies, policySearch]);
+  }, [paymentFilter, policies, policySearch, insurerFilter]);
   const filteredLifePolicies = useMemo(() => {
     const search = normalizeFilterText(policySearch);
     const today = new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Argentina/Buenos_Aires', year: 'numeric', month: '2-digit', day: '2-digit' }).format(new Date());
@@ -984,13 +987,14 @@ export const Dashboard: React.FC = () => {
     weekEnd.setUTCDate(weekEnd.getUTCDate() + 7);
     const end = weekEnd.toISOString().slice(0, 10);
     return lifePolicies.filter((policy) => {
+      if (insurerFilter && policy.aseguradora?.trim() !== insurerFilter) return false;
       const due = policy.fechaVencimiento?.slice(0, 10);
       if (filter === 'expired' && (!due || due >= today)) return false;
       if (filter === 'active' && due && due <= end) return false;
       if (filter === 'expiring' && (!due || due < today || due > end)) return false;
       return !search || normalizeFilterText([policy.cliente, policy.cuit, policy.aseguradora, policy.tipo, policy.cp].join(' ')).includes(search);
     });
-  }, [lifePolicies, policySearch, filter]);
+  }, [lifePolicies, policySearch, filter, insurerFilter]);
   const individualPolicies = useMemo(() => filteredPolicies.filter((policy) => policy.tipo === 'INDIVIDUAL'), [filteredPolicies]);
   const companyPolicies = useMemo(() => filteredPolicies.filter((policy) => policy.tipo === 'EMPRESA'), [filteredPolicies]);
 
@@ -1301,6 +1305,7 @@ export const Dashboard: React.FC = () => {
                 ))}
               </Box>
             </Box>
+            <TextField select size="small" label="Aseguradora" value={insurerFilter} onChange={e => setInsurerFilter(e.target.value)} sx={{ minWidth: 220 }}><MenuItem value="">Todas las compañías</MenuItem>{insurerOptions.map(name => <MenuItem key={name} value={name}>{name}</MenuItem>)}</TextField>
             <TextField
               size="small"
               value={policySearch}

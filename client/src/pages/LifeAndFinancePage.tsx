@@ -3,7 +3,7 @@ import {
   Box, Typography, Card, CardContent, Button, Table, TableBody,
   TableCell, TableContainer, TableHead, TableRow, Paper,
   TextField, InputAdornment, Dialog, DialogTitle, DialogContent,
-  DialogActions, Grid, Tabs, Tab, CircularProgress
+  DialogActions, Grid, Tabs, Tab, CircularProgress, MenuItem
 } from '@mui/material';
 import { Plus, Search, HeartPulse, Download, FileDown, Coins } from 'lucide-react';
 import { useLocation } from 'react-router-dom';
@@ -26,6 +26,9 @@ export const LifeAndFinancePage: React.FC = () => {
   const [open, setOpen] = useState(false);
   const [createOpen, setCreateOpen] = useState(false);
   const [editingPolicy, setEditingPolicy] = useState<any>(null);
+  const [clients, setClients] = useState<any[]>([]);
+  const [selectedClientId, setSelectedClientId] = useState('');
+  useEffect(() => { api.clients.list().then(setClients).catch(console.error); }, []);
   const [policies, setPolicies] = useState<any[]>([]);
   const [loading, setLoading] = useState(true);
   const formRef = useRef<Record<string, any>>({});
@@ -51,6 +54,7 @@ export const LifeAndFinancePage: React.FC = () => {
   const handleOpen = (policy?: any) => {
     if (!policy) { setCreateOpen(true); return; }
     setEditingPolicy(policy || null);
+    setSelectedClientId(policy?.clienteId || '');
     formRef.current = policy
       ? { ...policy }
       : DEBUG ? { ...debugData.lifePolicy[currentType as 'VIDA' | 'RETIRO'], tipo: currentType } : { tipo: currentType };
@@ -61,7 +65,7 @@ export const LifeAndFinancePage: React.FC = () => {
 
   const handleSave = async () => {
     try {
-      const data = { ...formRef.current, tipo: formRef.current.tipo || currentType };
+      const data = { ...formRef.current, clienteId: selectedClientId || null, tipo: formRef.current.tipo || currentType };
       if (editingPolicy) {
         await api.lifePolicies.update(editingPolicy.id, data);
       } else {
@@ -160,7 +164,7 @@ export const LifeAndFinancePage: React.FC = () => {
             <TableBody>
               {policies.map((policy, index) => (
                 <TableRow key={policy.id} hover sx={{ '& > td': { bgcolor: index % 2 === 0 ? 'background.paper' : currentType === 'VIDA' ? 'rgba(239, 68, 68, .07)' : 'rgba(242, 169, 0, .08)' }, borderLeft: `6px solid ${currentType === 'VIDA' ? '#ef4444' : '#f2a900'}`, '&:hover > td': { bgcolor: currentType === 'VIDA' ? 'rgba(239, 68, 68, .15)' : 'rgba(242, 169, 0, .16)' } }}>
-                  <TableCell sx={{ fontWeight: 600 }}>{policy.cliente}</TableCell>
+                  <TableCell sx={{ fontWeight: 600 }}>{policy.cliente}<Typography variant="caption" display="block" color={policy.clienteId ? "success.main" : "warning.main"}>{policy.clienteId ? "Cliente vinculado" : "Pendiente de vincular — editar para asignar"}</Typography></TableCell>
                   <TableCell>{policy.cuit}</TableCell>
                   <TableCell>{policy.aseguradora}</TableCell>
                   <TableCell>
@@ -204,6 +208,7 @@ export const LifeAndFinancePage: React.FC = () => {
             const d = editingPolicy ?? (DEBUG ? debugData.lifePolicy[currentType as 'VIDA' | 'RETIRO'] : {}) as any;
             return (
               <Grid container spacing={2} sx={{ mt: 1 }}>
+                <Grid size={{ xs: 12 }}><TextField select fullWidth label="Cliente vinculado" value={selectedClientId} helperText="La vinculación se conserva aunque cambien el nombre o el documento. Podés corregirla aquí." onChange={e => setSelectedClientId(e.target.value)}><MenuItem value="">Sin vincular — pendiente de asignación</MenuItem>{clients.map(client => <MenuItem key={client.id} value={client.id}>{client.nombre} · {client.dni}</MenuItem>)}</TextField></Grid>
                 <Grid size={{ xs: 12, md: 8 }}><TextField key={open + 'cli'} fullWidth label="Nombre del Cliente" defaultValue={d.cliente} onChange={(e) => formRef.current.cliente = e.target.value} /></Grid>
                 <Grid size={{ xs: 12, md: 4 }}><TextField key={open + 'cuit'} fullWidth label="CUIT" defaultValue={d.cuit} onChange={(e) => formRef.current.cuit = e.target.value} /></Grid>
                 <Grid size={{ xs: 12, md: 6 }}><TextField key={open + 'aseg'} fullWidth label="Aseguradora" defaultValue={d.aseguradora} onChange={(e) => formRef.current.aseguradora = e.target.value} /></Grid>

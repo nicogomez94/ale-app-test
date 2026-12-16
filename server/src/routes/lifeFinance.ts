@@ -2,6 +2,7 @@ import { Router, Response, NextFunction } from "express";
 import multer from 'multer';
 import { lifePolicyDetails } from '../lib/lifePolicyDetails.js';
 import { deleteCouponPdf, getCouponMaxBytes, readCouponPdf, storeCouponPdf, validatePdfUpload } from '../lib/couponStorage.js';
+import { resolveLifeClient } from "../lib/lifeClientLink.js";
 import prisma from "../lib/prisma.js";
 import { authMiddleware, AuthRequest } from "../middleware/auth.js";
 import { checkPlanLimit } from "../middleware/planLimits.js";
@@ -61,6 +62,7 @@ lifeFinanceRouter.post("/", uploadCoupon, async (req: AuthRequest, res: Response
       return;
     }
 
+    const clienteId = await resolveLifeClient(req.userId!, req.body);
     const details = lifePolicyDetails(req.body);
     if (req.file) {
       if (details.medioPago !== 'Cupon') { res.status(400).json({ error: 'El PDF requiere pago por cupón' }); return; }
@@ -71,6 +73,7 @@ lifeFinanceRouter.post("/", uploadCoupon, async (req: AuthRequest, res: Response
     const created = await tx.lifePolicy.create({
       data: {
         ...details,
+        clienteId,
         userId: req.userId!,
         cliente,
         cuit,
@@ -95,6 +98,7 @@ lifeFinanceRouter.post("/", uploadCoupon, async (req: AuthRequest, res: Response
     res.status(201).json(policy);
   } catch (error) {
     if (storageKey) await deleteCouponPdf(storageKey);
+    if (error instanceof Error && error.message === "CLIENT_NOT_FOUND") { res.status(400).json({error:"El cliente seleccionado no pertenece a tu cartera"}); return; }
     console.error("Create life policy error:", error);
     res.status(500).json({ error: "Error interno del servidor" });
   }
@@ -116,10 +120,12 @@ lifeFinanceRouter.put("/:id", async (req: AuthRequest, res: Response) => {
 
     const { cliente, cuit, aseguradora, tipo, sumaAsegurada, prima, aporteMensual, fondoAcumulado, email, telefono, direccion, cp, localidad, provincia } = req.body;
 
+    const clienteId = await resolveLifeClient(req.userId!, req.body, existing.clienteId);
     const policy = await prisma.lifePolicy.update({
       where: { id },
       data: {
         ...lifePolicyDetails(req.body),
+        clienteId,
         cliente,
         cuit,
         aseguradora,
@@ -139,6 +145,7 @@ lifeFinanceRouter.put("/:id", async (req: AuthRequest, res: Response) => {
 
     res.json(policy);
   } catch (error) {
+    if (error instanceof Error && error.message === "CLIENT_NOT_FOUND") { res.status(400).json({error:"El cliente seleccionado no pertenece a tu cartera"}); return; }
     console.error("Update life policy error:", error);
     res.status(500).json({ error: "Error interno del servidor" });
   }

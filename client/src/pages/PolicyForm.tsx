@@ -120,6 +120,8 @@ export const PolicyForm: React.FC<PolicyFormProps> = ({ embedded = false, initia
   const [manualVencimiento, setManualVencimiento] = useState(false);
   const [directoryInsurers, setDirectoryInsurers] = useState<string[]>([]);
   const [linkedClient, setLinkedClient] = useState(routeState.client);
+  const [availableClients, setAvailableClients] = useState<any[]>([]);
+  useEffect(() => { api.clients.list().then(setAvailableClients).catch(console.error); }, []);
   const [couponFile, setCouponFile] = useState<File | null>(null);
 
   const defaultFechaInicio = new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Argentina/Buenos_Aires' }).format(new Date());
@@ -213,6 +215,7 @@ export const PolicyForm: React.FC<PolicyFormProps> = ({ embedded = false, initia
     try {
       if (data.policyMode === 'VIDA_RETIRO') {
         const lifeData = {
+          clienteId: linkedClient?.id || undefined,
           cliente: data.clienteNombre?.trim(),
           cuit: data.clienteDni?.trim(),
           aseguradora: data.aseguradora?.trim(),
@@ -334,6 +337,7 @@ export const PolicyForm: React.FC<PolicyFormProps> = ({ embedded = false, initia
           <Tab value="RETIRO" label="Retiro" icon={<Coins size={18}/>} iconPosition="start" disabled={lockPolicyMode && initialPolicyMode !== 'VIDA_RETIRO'}/>
         </Tabs>
       </Box>
+      {isLife && <Autocomplete sx={{ mb: 2 }} options={availableClients} value={linkedClient || null} isOptionEqualToValue={(a, b) => a.id === b.id} getOptionLabel={c => `${c.nombre} · ${c.dni}`} onChange={(_, client) => { setLinkedClient(client); if (client) { setValue('clienteNombre', client.nombre); setValue('clienteDni', client.dni); setValue('clienteEmail', client.email || ''); setValue('clienteTelefono', client.telefono || ''); setValue('clienteDireccion', client.direccion || ''); setValue('clienteCp', client.cp || ''); setValue('clienteLocalidad', client.localidad || ''); setValue('clienteProvincia', client.provincia || ''); } }} renderInput={params => <TextField {...params} label="Vincular con cliente de la cartera" helperText="Seleccioná el cliente para conservar la relación con esta póliza." />} />}
       {linkedClient && <Alert icon={<UserCheck size={22}/>} severity="success" onClose={() => setLinkedClient(null)} sx={{ mb: 2, border: '1px solid #86b88d', borderRadius: 4, py: 1.2, fontWeight: 750 }}>
         Vinculado con cliente registrado: {linkedClient.nombre}. Los datos personales han sido precompletados automáticamente.
       </Alert>}

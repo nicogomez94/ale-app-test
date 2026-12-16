@@ -206,6 +206,7 @@ model Client {
 
   user    User     @relation(fields: [userId], references: [id], onDelete: Cascade)
   polizas Policy[]
+  lifePolizas LifePolicy[]
   cotizaciones Cotizacion[]
 
   @@index([userId])
@@ -460,6 +461,9 @@ model WeeklySummaryMessage {
 }
 
 model LifePolicy {
+  clienteId String?
+  client Client? @relation(fields: [clienteId], references: [id], onDelete: SetNull)
+  @@index([clienteId])
   id             String         @id @default(uuid())
   userId         String
   cliente        String

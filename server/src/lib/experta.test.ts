@@ -46,6 +46,9 @@ test("coverage buckets keep actual plan and deductible available", () => {
     "Responsabilidad Civil",
   );
 });
+test("fixed deductibles are not silently equated to percentage buckets", () => {
+  assert.equal(expertaCoverage({descripcion:'TRFF $ 590000',franquicia:'590000'}),'Todo Riesgo · Franquicia fija $590.000');
+});
 test("Experta rejects failed login and never returns made-up rates", async () => {
   const keys = [
     "EXPERTA_TEST_USER",

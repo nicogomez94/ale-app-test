@@ -63,9 +63,12 @@ export function expertaCoverage(plan: any): string {
     (risks.DanoParcialAccidente && risks.DanoParcialAccidente !== "NO")
   ) {
     const pct = title.match(/(\d+)%/);
-    return (pct && Number(pct[1]) >= 5) || Number(plan.franquicia) >= 800000
-      ? "Todo Riesgo c/ Fcia Alta"
-      : "Todo Riesgo c/ Fcia Baja";
+    if (pct) return Number(pct[1]) >= 5 ? "Todo Riesgo c/ Fcia Alta" : "Todo Riesgo c/ Fcia Baja";
+    // Fixed deductibles cannot be assumed equivalent across insurers.
+    const fixed = Number(plan.franquicia);
+    return fixed > 0
+      ? `Todo Riesgo · Franquicia fija $${new Intl.NumberFormat('es-AR').format(fixed)}`
+      : `Todo Riesgo · ${String(plan.descripcion || plan.planMostrar || 'Plan')}`;
   }
   if (/TERCEROS|T\. COMPLETO/.test(title))
     return /XL|FULL|GRANIZO/.test(title)

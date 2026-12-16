@@ -1,3 +1,4 @@
+import "dotenv/config";
 import { multiQuoteRouter } from "./routes/multiquote.js";
 import express from "express";
 import cors from "cors";

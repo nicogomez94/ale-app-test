@@ -124,7 +124,7 @@ async function sendPolicyExpirationReminders(onlyTestUsers = false): Promise<voi
 
   for (const policy of policies) {
     // El aviso automático corresponde únicamente a cuotas abonadas con cupón.
-    if (!/cup[oó]n|efectivo/i.test(policy.medioPago || "")) continue;
+    if (!/cup[oó]n/i.test(policy.medioPago || "")) continue;
     const recipient = (policy.clienteEmail || "").trim();
     if (!recipient) continue;
 

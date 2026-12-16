@@ -54,14 +54,21 @@ cotizacionesRouter.put("/:id/offers", async (req: AuthRequest, res: Response) =>
     const quote = await prisma.cotizacion.findFirst({ where: { id: req.params.id, userId: req.userId! } });
     if (!quote) { res.status(404).json({ error: "Cotización no encontrada" }); return; }
     const offers = req.body?.offers;
-    if (!Array.isArray(offers) || offers.length > 30 || offers.some((item) =>
+    if (!Array.isArray(offers) || offers.length > 300 || offers.some((item) =>
       typeof item?.insurer !== "string" || item.insurer.trim().length < 2 || item.insurer.length > 120 ||
       typeof item?.coverage !== "string" || item.coverage.trim().length < 2 || item.coverage.length > 120 ||
       typeof item?.price !== "number" || !Number.isFinite(item.price) || item.price < 0 || item.price > 1_000_000_000
     )) { res.status(400).json({ error: "Ofertas inválidas" }); return; }
     const updated = await prisma.cotizacion.update({
       where: { id: quote.id },
-      data: { multiQuoteOffers: offers.map((item) => ({ insurer: item.insurer.trim(), coverage: item.coverage.trim(), price: item.price })) },
+      data: { multiQuoteOffers: offers.map((item) => {
+        const trusted = (Array.isArray(quote.multiQuoteOffers) ? quote.multiQuoteOffers as any[] : []).find(old => old.source === 'experta' && old.insurer === item.insurer && old.coverage === item.coverage && old.price === item.price && old.planName === item.planName);
+        if (trusted) return trusted;
+        return ({ insurer: item.insurer.trim(), coverage: item.coverage.trim(), price: item.price,
+        insuredSum: typeof item.insuredSum === 'number' && Number.isFinite(item.insuredSum) && item.insuredSum >= 0 ? item.insuredSum : null,
+        planName: String(item.planName || '').slice(0,200), deductible: String(item.deductible || '').slice(0,100),
+        source: 'manual', environment: (quote.multiQuoteConfig as any)?.mode === 'sandbox' ? 'sandbox' : 'production',
+      }); }) },
     });
     res.json(updated);
   } catch (error) {

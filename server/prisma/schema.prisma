@@ -682,6 +682,7 @@ model Cotizacion {
   tipoVivienda       String?
   superficieCubierta Float?
   descripcionRiesgo  String?
+  multiQuoteConfig   Json?
   multiQuoteOffers   Json?
   viewedAt           DateTime?
   managedAt          DateTime?

@@ -423,6 +423,12 @@ export const api = {
   },
 
   // Life & Finance
+  multiQuote: {
+    providers: () => request<any>('/multiquote/providers'),
+    catalog: (params: Record<string, string>) => request<any[]>('/multiquote/catalog?' + new URLSearchParams(params)),
+    save: (id: string, data: any) => request<any>(`/multiquote/${id}`, { method: 'PUT', body: JSON.stringify(data) }),
+    run: (id: string) => request<any>(`/multiquote/${id}/run`, { method: 'POST' }),
+  },
   lifePolicies: {
     createWithCoupon: (data: any, file: File) => {
       const body = new FormData();

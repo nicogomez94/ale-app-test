@@ -1,3 +1,4 @@
+import { multiQuoteRouter } from "./routes/multiquote.js";
 import express from "express";
 import cors from "cors";
 import dotenv from "dotenv";
@@ -78,6 +79,7 @@ app.use("/api/directory", authMiddleware, subscriptionGuard, directoryRouter);
 app.use("/api/referrals", authMiddleware, subscriptionGuard, referralsRouter);
 app.use("/api/dashboard", authMiddleware, subscriptionGuard, dashboardRouter);
 app.use("/api/siniestros", authMiddleware, subscriptionGuard, siniestrosRouter);
+app.use("/api/multiquote", multiQuoteRouter);
 app.use("/api/cotizaciones", cotizacionesRouter); // has mixed public/protected routes internally
 app.use("/api/tools", authMiddleware, subscriptionGuard, toolsRouter);
 app.use("/api/admin", adminRouter);

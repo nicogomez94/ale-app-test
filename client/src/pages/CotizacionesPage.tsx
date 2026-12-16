@@ -1,3 +1,6 @@
+import { MultiQuoteDialog } from "../components/multiquote/MultiQuoteDialog";
+import multiQuoteStyles from "../components/multiquote/MultiQuote.module.css";
+import type { Offer } from "../components/multiquote/model";
 import React, { useState, useEffect, useCallback } from 'react';
 import {
   Box, Typography, Card, CardContent, Button, Table, TableBody,
@@ -53,7 +56,8 @@ interface Cotizacion {
   managedAt?: string | null;
   clientId?: string | null;
   createdAt: string;
-  multiQuoteOffers?: { insurer: string; coverage: string; price: number }[] | null;
+  multiQuoteOffers?: Offer[] | null;
+  multiQuoteConfig?: any;
 }
 
 // ─── Constants ────────────────────────────────────────────────────────────────
@@ -183,8 +187,6 @@ export const CotizacionesPage: React.FC = () => {
   const [editingCot, setEditingCot] = useState<Cotizacion | null>(null);
   const [detailCot, setDetailCot] = useState<Cotizacion | null>(null);
   const [multiCot, setMultiCot] = useState<Cotizacion | null>(null);
-  const [offers, setOffers] = useState<{ insurer: string; coverage: string; price: string }[]>([]);
-  const [savingOffers, setSavingOffers] = useState(false);
   const [sourceClientId, setSourceClientId] = useState<string | null>(null);
 
   useEffect(() => {
@@ -195,7 +197,7 @@ export const CotizacionesPage: React.FC = () => {
       const previous = rows.find((item) => item.clientId === client.id);
       if (previous) {
         setMultiCot(previous);
-        setOffers((previous.multiQuoteOffers || []).map((offer: { insurer: string; coverage: string; price: number }) => ({ ...offer, price: String(offer.price) })));
+
         return;
       }
       const names = String(client.nombre || '').trim().split(/\s+/);
@@ -284,7 +286,7 @@ export const CotizacionesPage: React.FC = () => {
         await api.cotizaciones.update(editingCot.id, payload);
       } else {
         const created = await api.cotizaciones.create({ ...payload, clientId: sourceClientId });
-        if (sourceClientId) { setMultiCot(created); setOffers([]); }
+        if (sourceClientId) { setMultiCot(created); }
       }
       setFormOpen(false);
       loadData();
@@ -476,7 +478,7 @@ export const CotizacionesPage: React.FC = () => {
                   <TableCell sx={{ textAlign: 'right', minWidth: 220 }}>
                     {!c.clientId && <Button size="small" color="success" variant="contained" startIcon={<UserPlus size={15} />} onClick={(event) => { event.stopPropagation(); convertToClient(c); }} sx={{ mb: .5 }}>Cargar Cliente</Button>}
                     {c.clientId && <Button size="small" color="success" variant="outlined" onClick={(event) => { event.stopPropagation(); window.location.href = '/clientes'; }} sx={{ mb: .5 }}>Ver Cliente</Button>}
-                    <Button size="small" variant="outlined" onClick={(event) => { event.stopPropagation(); setMultiCot(c); setOffers((c.multiQuoteOffers || []).map((offer) => ({ ...offer, price: String(offer.price) }))); }} sx={{ mb: .5, ml: .5 }}>Multicotizador</Button>
+                    {c.clientId && (c.tipo === 'AUTO' || c.tipo === 'MOTO') && <Button size="small" className={multiQuoteStyles.pulse} onClick={(event) => { event.stopPropagation(); setMultiCot(c); }} sx={{ mb: .5, ml: .5 }}><i className="fa-solid fa-shield-halved" style={{ marginRight: 8 }} />Multicotizador</Button>}
                     <ListingActions
                       onView={() => { setDetailCot(c); markViewed(c); }}
                       onWhatsApp={() => handleWhatsApp(c)}
@@ -496,36 +498,7 @@ export const CotizacionesPage: React.FC = () => {
         </Table>
       </TableContainer>
 
-      <Dialog open={Boolean(multiCot)} onClose={() => setMultiCot(null)} maxWidth="md" fullWidth>
-        <DialogTitle>Comparar propuestas · {multiCot?.nombre} {multiCot?.apellido}</DialogTitle>
-        <DialogContent dividers>
-          <Alert severity="info" sx={{ mb: 2 }}>Ingresá las propuestas recibidas de las aseguradoras. La comparación automática de tarifas estará disponible cuando se habiliten sus integraciones.</Alert>
-          {multiCot && <Typography sx={{ mb: 2 }}><strong>Riesgo:</strong> {[multiCot.marca, multiCot.modelo, multiCot.anio, multiCot.patente].filter(Boolean).join(' · ') || multiCot.descripcionRiesgo || TIPO_CONFIG[multiCot.tipo].label}</Typography>}
-          {offers.map((offer, index) => <Box key={index} sx={{ display: 'grid', gridTemplateColumns: { xs: '1fr', md: '1.4fr 1.4fr 1fr auto' }, gap: 1, mb: 1.5 }}>
-            <TextField label="Aseguradora" size="small" value={offer.insurer} onChange={(event) => setOffers((current) => current.map((row, i) => i === index ? { ...row, insurer: event.target.value } : row))} />
-            <TextField label="Cobertura" size="small" value={offer.coverage} onChange={(event) => setOffers((current) => current.map((row, i) => i === index ? { ...row, coverage: event.target.value } : row))} />
-            <TextField label="Precio mensual" size="small" inputMode="decimal" value={offer.price} onChange={(event) => setOffers((current) => current.map((row, i) => i === index ? { ...row, price: event.target.value.replace(/[^\d.,]/g, '') } : row))} />
-            <Button color="error" onClick={() => setOffers((current) => current.filter((_, i) => i !== index))}>Quitar</Button>
-          </Box>)}
-          <Button startIcon={<Plus size={16} />} onClick={() => setOffers((current) => [...current, { insurer: '', coverage: 'Responsabilidad civil', price: '' }])}>Agregar propuesta</Button>
-          {Array.from(new Set(offers.map((offer) => offer.coverage.trim()).filter(Boolean))).map((coverage) => {
-            const cheapest = offers.filter((offer) => offer.coverage.trim() === coverage && Number(offer.price.replace(',', '.')) > 0)
-              .sort((a, b) => Number(a.price.replace(',', '.')) - Number(b.price.replace(',', '.')))[0];
-            return <Typography key={coverage} sx={{ mt: 1.5, fontWeight: 800 }}>{coverage}: {cheapest ? `★ ${cheapest.insurer} · $ ${cheapest.price}` : 'Pendiente de precios'}</Typography>;
-          })}
-        </DialogContent>
-        <DialogActions>
-          <Button onClick={() => setMultiCot(null)}>Cerrar</Button>
-          <Button onClick={() => { if (!multiCot) return; printTableReport(`Comparativa para ${multiCot.nombre} ${multiCot.apellido || ''}`, offers, [{ label: 'Aseguradora', value: (row) => row.insurer }, { label: 'Cobertura', value: (row) => row.coverage }, { label: 'Precio mensual', value: (row) => `$ ${row.price}` }], { nombre: user?.nombre, email: user?.email, telefono: user?.telefono, avatar: user?.avatar }); }}>Exportar PDF</Button>
-          <Button variant="contained" disabled={savingOffers} onClick={async () => {
-            if (!multiCot) return;
-            const payload = offers.map((offer) => ({ insurer: offer.insurer.trim(), coverage: offer.coverage.trim(), price: Number(offer.price.replace(',', '.')) }));
-            if (payload.some((offer) => !offer.insurer || !offer.coverage || !Number.isFinite(offer.price) || offer.price <= 0)) { alert('Completá aseguradora, cobertura y precio válido en cada propuesta.'); return; }
-            setSavingOffers(true);
-            try { await api.cotizaciones.saveOffers(multiCot.id, payload); await loadData(); setMultiCot(null); } catch (error: any) { alert(error.message || 'No se pudieron guardar las ofertas.'); } finally { setSavingOffers(false); }
-          }}>Guardar</Button>
-        </DialogActions>
-      </Dialog>
+      {multiCot && <MultiQuoteDialog key={multiCot.id} quote={multiCot} onClose={() => setMultiCot(null)} onSaved={loadData} />}
 
       <Dialog open={Boolean(detailCot)} onClose={() => setDetailCot(null)} maxWidth="sm" fullWidth>
         <DialogTitle>Detalle de la cotización</DialogTitle>

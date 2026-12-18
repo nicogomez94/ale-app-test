@@ -27,6 +27,7 @@ import { WelcomePage } from './pages/WelcomePage';
 import { DirectoryPage } from './pages/DirectoryPage';
 import { ToolsPage } from './pages/ToolsPage';
 import { SuggestionsPage } from './pages/SuggestionsPage';
+import { GettingStartedPage } from './pages/GettingStartedPage';
 
 class ErrorBoundary extends Component<{ children: ReactNode }, { error: Error | null }> {
   state = { error: null };
@@ -154,6 +155,7 @@ function AppSystem() {
             <Route path="/referidos" element={<ReferralPage />} />
             <Route path="/herramientas" element={<ToolsPage />} />
             <Route path="/sugerencias" element={<SuggestionsPage />} />
+            <Route path="/empezar" element={<GettingStartedPage />} />
             <Route path="/pagos" element={<PaymentPage />} />
             <Route path="/perfil" element={<ProfilePage />} />
             {user?.isAdmin && <Route path="/admin" element={<AdminPage />} />}

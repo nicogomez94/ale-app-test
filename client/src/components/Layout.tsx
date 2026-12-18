@@ -115,6 +115,7 @@ export const Layout: React.FC<LayoutProps> = ({ children, user, onLogout, isDark
   }, [location.pathname]);
 
   const menuItems = [
+    { text: 'Empezar', icon: <BookOpen size={20} color="#0e7490" />, path: '/empezar' },
     { text: 'Dashboard', icon: <LayoutDashboard size={20} color="#4f46e5" />, path: '/dashboard' },
     { text: 'Clientes', icon: <UserCircle size={20} color="#0ea5e9" />, path: '/clientes', badge: menuCounts.clientes, badgeColor: '#0ea5e9' },
     { text: 'Empresas', icon: <Building2 size={20} color="#8b5cf6" />, path: '/empresas', badge: menuCounts.empresas, badgeColor: '#8b5cf6' },

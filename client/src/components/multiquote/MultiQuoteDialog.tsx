@@ -392,8 +392,7 @@ export function MultiQuoteDialog({ quote, onClose, onSaved }: Props) {
                             </strong>
                             <span className={styles.sum}>
                               SA:
-                              <br />
-                              {offer.insuredSum
+                               {offer.insuredSum
                                 ? money(offer.insuredSum)
                                 : "No informada"}
                             </span>
@@ -428,11 +427,11 @@ export function MultiQuoteDialog({ quote, onClose, onSaved }: Props) {
         PaperProps={{
           className: styles.dialog,
           sx: {
-            width: "94vw",
-            maxWidth: 1680,
-            m: 2,
+            width: "calc(100vw - 24px)",
+            maxWidth: "none",
+            m: 1.5,
             borderRadius: 5,
-            maxHeight: "94vh",
+            maxHeight: "calc(100dvh - 24px)",
             overflow: "hidden",
           },
         }}
@@ -606,7 +605,7 @@ export function MultiQuoteDialog({ quote, onClose, onSaved }: Props) {
                 Comparativo.
               </p>
               {sandboxPrices && (
-                <Alert severity="warning" sx={{ mb: 2 }}>
+                <Alert severity="warning" sx={{ mb: 1, py: 0, "& .MuiAlert-message": { py: 0.5 } }}>
                   Comparativa de prueba: datos MOCK y/o tarifas de sandbox. Sin
                   validez comercial.
                 </Alert>
@@ -614,7 +613,7 @@ export function MultiQuoteDialog({ quote, onClose, onSaved }: Props) {
               {Object.entries(providerStatus)
                 .filter(([, s]) => s !== "responded")
                 .map(([name, status]) => (
-                  <Alert severity="info" sx={{ mb: 1 }} key={name}>
+                  <Alert severity="info" sx={{ mb: 0.5, py: 0, "& .MuiAlert-message": { py: 0.5 } }} key={name}>
                     {name}: {status}
                   </Alert>
                 ))}
@@ -680,7 +679,7 @@ export function MultiQuoteDialog({ quote, onClose, onSaved }: Props) {
               </section>
               <h4>Análisis Comparativo de Coberturas</h4>
               {sandboxPrices && (
-                <Alert severity="warning" sx={{ mb: 2 }}>
+                <Alert severity="warning" sx={{ mb: 1, py: 0, "& .MuiAlert-message": { py: 0.5 } }}>
                   TARIFAS DE PRUEBA — SIN VALIDEZ COMERCIAL
                 </Alert>
               )}

@@ -560,7 +560,7 @@ export const api = {
     weeklySummaries: () => request<any>("/admin/weekly-summaries"),
     users: (search?: string) =>
       request<any[]>(`/admin/users${search ? `?search=${encodeURIComponent(search)}` : ""}`),
-    updateUser: (id: string, data: { plan?: string; estado?: string; isTestUser?: boolean; trialDays?: number; trialMode?: "set" | "extend" }) =>
+    updateUser: (id: string, data: { plan?: string; estado?: string; isTestUser?: boolean; trialDays?: number; trialMode?: "set" | "extend"; telefono?: string }) =>
       request<any>(`/admin/users/${id}`, { method: "PUT", body: JSON.stringify(data) }),
     deleteUser: (id: string) =>
       request<any>(`/admin/users/${id}`, { method: "DELETE" }),

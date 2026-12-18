@@ -210,6 +210,7 @@ adminRouter.get("/users", async (req: AuthRequest, res: Response) => {
         id: true,
         email: true,
         nombre: true,
+        telefono: true,
         plan: true,
         estado: true,
         isAdmin: true,
@@ -240,7 +241,8 @@ adminRouter.get("/users", async (req: AuthRequest, res: Response) => {
 adminRouter.put("/users/:id", async (req: AuthRequest, res: Response) => {
   try {
     const { id } = req.params;
-    const { plan, estado, isTestUser, trialDays, trialMode } = req.body as {
+    const { plan, estado, isTestUser, trialDays, trialMode, telefono } = req.body as {
+      telefono?: unknown;
       plan?: string;
       estado?: string;
       isTestUser?: boolean;
@@ -249,6 +251,10 @@ adminRouter.put("/users/:id", async (req: AuthRequest, res: Response) => {
     };
 
     const data: Record<string, unknown> = {};
+    if (telefono !== undefined) {
+      if (typeof telefono !== "string" || telefono.length > 40 || (telefono.trim() && !/^[+0-9 ()-]{7,40}$/.test(telefono.trim()))) { res.status(400).json({ error: "Teléfono inválido" }); return; }
+      data.telefono = telefono.trim() || null;
+    }
     if (plan) data.plan = plan;
     if (estado) data.estado = estado;
     if (typeof isTestUser === "boolean") data.isTestUser = isTestUser;

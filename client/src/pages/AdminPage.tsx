@@ -27,6 +27,7 @@ interface AdminUser {
   id: string;
   email: string;
   nombre: string;
+  telefono: string | null;
   plan: string;
   estado: string;
   isAdmin: boolean;
@@ -91,6 +92,7 @@ export const AdminPage = () => {
   const [plans, setPlans] = useState<AdminPlan[]>([]);
   const [savingPlan, setSavingPlan] = useState<string | null>(null);
   const [search, setSearch] = useState('');
+  const [phoneDrafts, setPhoneDrafts] = useState<Record<string, string>>({});
   const [loading, setLoading] = useState(true);
   const [deleteDialog, setDeleteDialog] = useState<AdminUser | null>(null);
   const [trialDialog, setTrialDialog] = useState<AdminUser | null>(null);
@@ -126,6 +128,17 @@ export const AdminPage = () => {
   useEffect(() => {
     loadData();
   }, [loadData]);
+
+  const handleSavePhone = async (userId: string, current: string | null) => {
+    const telefono = (phoneDrafts[userId] ?? current ?? '').trim();
+    try {
+      await api.admin.updateUser(userId, { telefono });
+      setSnackbar({ open: true, message: 'Teléfono del PAS actualizado', severity: 'success' });
+      loadData();
+    } catch (err: any) {
+      setSnackbar({ open: true, message: err.message, severity: 'error' });
+    }
+  };
 
   const handleChangePlan = async (userId: string, plan: string) => {
     try {
@@ -556,7 +569,7 @@ export const AdminPage = () => {
         <Table>
           <TableHead>
             <TableRow sx={{ bgcolor: 'primary.main' }}>
-              {['Nombre', 'Email', 'Plan', 'Prueba', 'Estado', 'Pólizas', 'Clientes', 'Último Login', 'Registro', 'Acciones'].map((h) => (
+              {['Nombre', 'Email', 'Teléfono PAS', 'Plan', 'Prueba', 'Estado', 'Pólizas', 'Clientes', 'Último Login', 'Registro', 'Acciones'].map((h) => (
                 <TableCell key={h} sx={{ color: 'white', fontWeight: 700 }}>{h}</TableCell>
               ))}
             </TableRow>
@@ -576,6 +589,7 @@ export const AdminPage = () => {
                     </Box>
                   </TableCell>
                   <TableCell>{u.email}</TableCell>
+                  <TableCell><Box sx={{ display: 'flex', alignItems: 'center', minWidth: 190 }}><TextField size="small" aria-label={`Teléfono de ${u.nombre}`} placeholder="+54 9..." value={phoneDrafts[u.id] ?? u.telefono ?? ''} onChange={(e) => setPhoneDrafts((old) => ({ ...old, [u.id]: e.target.value }))} inputProps={{ inputMode: 'tel' }} /><Tooltip title="Guardar teléfono"><span><IconButton size="small" onClick={() => handleSavePhone(u.id, u.telefono)} disabled={(phoneDrafts[u.id] ?? u.telefono ?? '') === (u.telefono ?? '')}><Save size={16} /></IconButton></span></Tooltip></Box></TableCell>
                   <TableCell>
                     <Select
                       size="small"
@@ -657,7 +671,7 @@ export const AdminPage = () => {
             })}
             {users.length === 0 && (
               <TableRow>
-                <TableCell colSpan={10} align="center" sx={{ py: 5, color: 'text.secondary', fontWeight: 600 }}>
+                <TableCell colSpan={11} align="center" sx={{ py: 5, color: 'text.secondary', fontWeight: 600 }}>
                   No hay datos
                 </TableCell>
               </TableRow>
